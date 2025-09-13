@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Header -->
+  <div class="container-fluid fixed-top  text-white py-2 d-flex justify-content-between align-items-center shadow"
+    style="background: linear-gradient(135deg, #374A9E 0%, #764BA2 100%);">
+     <div>
+        <h4 class="text-white px-2 mb-0">👨‍💼 Staff  Dashboard</h4>
+        <p id="welcomeName" class="px-5 text-white"></p>
+      </div>
+    <div>
+      <button id="logoutBtn" class="btn btn-sm px-5 btn-danger">Logout</button>
+    </div>
+  </div>
+
+  <div class="container mt-5" >
+    <!-- Applications Section -->
+    <div class="card shadow mt-3">
+      <div class="card-body">
+        <h5 class="card-title">📑 Citizen Applications</h5>
+        <table class="table table-bordered  mt-3">
+          <thead class="table-light table-responsive">
+            <tr>
+              <th>Applicant</th>
+              <th>Service</th>
+              <th>Status</th>
+              <th>Applied At</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="appsTbody"></tbody>
+        </table>
+        <p id="appsEmpty" class="text-muted"></p>
+      </div>
+    </div>
+
+    <!-- Logs Section -->
+    <div class="card shadow mt-4">
+      <div class="card-body">
+        <h5 class="card-title">📜 My Activity Logs</h5>
+        <ul id="logsList" class="list-group"></ul>
+        <p id="logsEmpty" class="text-muted"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Details Modal -->
+  <div class="modal fade" id="appModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Application Details</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="appDetailsBody"></div>
+        <div class="modal-footer">
+          <select id="updateStatus" class="form-select w-auto">
+            <option value="Pending">Pending</option>
+            <option value="In-Process">In-Process</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+          <input type="text" id="remarks" class="form-control w-50" placeholder="Add remarks">
+          <button id="saveStatusBtn" class="btn btn-success">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { auth, db } from "./js/firebase.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-auth.js";
+    import { collection, query, orderBy, onSnapshot, doc, getDoc,getDocs, updateDoc, serverTimestamp, addDoc, where } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-firestore.js";
+
+    const expectedRole = "staff";
+    const welcomeEl = document.getElementById("welcomeName");
+    const appsTbody = document.getElementById("appsTbody");
+    const appsEmpty = document.getElementById("appsEmpty");
+    const logsList = document.getElementById("logsList");
+    const logsEmpty = document.getElementById("logsEmpty");
+
+    let currentUserUid = null;
+    let selectedAppId = null;
+
+    // 🔹 Auth + Role check
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) return (window.location.href = "login.html");
+
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (!snap.exists() || snap.data().role !== expectedRole) {
+        await signOut(auth);
+        alert("Unauthorized");
+        window.location.href = "login.html";
+        return;
+      }
+
+      currentUserUid = user.uid;
+      welcomeEl.textContent = `Welcome, ${snap.data().name || user.email}`;
+      loadApplications();
+      loadLogs();
+    });
+
+    // 🔹 Load Applications
+    function loadApplications() {
+      const q = query(collection(db, "applications"), orderBy("createdAt", "desc"));
+      onSnapshot(q, async (snap) => {
+        appsTbody.innerHTML = "";
+        if (snap.empty) {
+          appsEmpty.textContent = "No applications found.";
+          return;
+        }
+        appsEmpty.textContent = "";
+
+        // get services map
+        const servicesSnap = await onSnapshot(collection(db, "services"), () => {});
+        const services = {};
+        (await getDocs(collection(db, "services"))).forEach(s => services[s.id] = s.data().title);
+
+        snap.forEach(docSnap => {
+          const app = { id: docSnap.id, ...docSnap.data() };
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${app.applicantName} (${app.applicantEmail})</td>
+            <td>${services[app.serviceId] || "—"}</td>
+            <td>${app.status}</td>
+            <td>${
+              app.createdAt && typeof app.createdAt.toDate === "function"
+              ? app.createdAt.toDate().toLocaleString()
+              : "—"
+            }</td>
+            <td><button class="btn btn-sm btn-primary btn-view" data-id="${app.id}">View</button></td>
+          `;
+          appsTbody.appendChild(tr);
+        });
+
+        // attach view button
+        document.querySelectorAll(".btn-view").forEach(btn => {
+          btn.onclick = async (e) => {
+            const id = e.currentTarget.dataset.id;
+            selectedAppId = id;
+            const snap = await getDoc(doc(db, "applications", id));
+            if (!snap.exists()) return;
+            const d = snap.data();
+
+            let docsHtml = d.documents?.length
+              ? d.documents.map(url => `<a href="${url}" target="_blank">📎 Document</a>`).join("<br>")
+              : "No documents uploaded";
+
+            document.getElementById("appDetailsBody").innerHTML = `
+              <p><b>Applicant:</b> ${d.applicantName} (${d.applicantEmail})</p>
+              <p><b>Service ID:</b> ${d.serviceId}</p>
+              <p><b>Status:</b> ${d.status}</p>
+              <p><b>Details:</b> ${d.data?.details || "-"}</p>
+              <p><b>Documents:</b><br>${docsHtml}</p>
+            `;
+
+            document.getElementById("updateStatus").value = d.status;
+            document.getElementById("remarks").value = d.remarks || "";
+            new bootstrap.Modal(document.getElementById("appModal")).show();
+          };
+        });
+      });
+    }
+
+    // 🔹 Save status update
+    document.getElementById("saveStatusBtn").addEventListener("click", async () => {
+      if (!selectedAppId) return;
+      const newStatus = document.getElementById("updateStatus").value;
+      const remarks = document.getElementById("remarks").value;
+
+      await updateDoc(doc(db, "applications", selectedAppId), {
+        status: newStatus,
+        remarks: remarks,
+        updatedAt: serverTimestamp()
+      });
+
+      await addDoc(collection(db, "logs"), {
+        userId: currentUserUid,
+        action: "Update Application Status",
+        collection: "applications",
+        docId: selectedAppId,
+        details: `Changed status to ${newStatus}, Remarks: ${remarks}`,
+        createdAt: serverTimestamp()
+      });
+
+      alert("✅ Status updated.");
+      bootstrap.Modal.getInstance(document.getElementById("appModal")).hide();
+    });
+
+    // 🔹 Load logs for this staff
+    function loadLogs() {
+      const q = query(collection(db, "logs"), where("userId", "==", currentUserUid), orderBy("createdAt", "desc"));
+      onSnapshot(q, (snap) => {
+        logsList.innerHTML = "";
+        if (snap.empty) {
+          logsEmpty.textContent = "No logs yet.";
+          return;
+        }
+        logsEmpty.textContent = "";
+        snap.forEach(l => {
+          const li = document.createElement("li");
+          li.className = "list-group-item";
+          li.textContent = `${l.data().createdAt?.toDate().toLocaleString() || ""} — ${l.data().details}`;
+          logsList.appendChild(li);
+        });
+      });
+    }
+
+    // 🔹 Logout
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.href = "login.html";
+    });
+  </script>
+</body>
+</html>

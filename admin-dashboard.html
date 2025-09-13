@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin Dashboard - Digital E-Gram Panchayat</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="container-fluid py-2 mb-5 d-flex justify-content-between align-items-center fixed-top"
+       style="background: linear-gradient(135deg, #586dcd 0%, #ac71e7 100%);">
+    <div>
+      <h4 class="text-white px-2 mb-0">🔒 Admin Dashboard</h4>
+      <p id="welcomeEl" class="px-5 text-white"></p>
+    </div>
+    <div>
+      <button id="logoutBtn" class="btn btn-danger px-5 btn-sm">Logout</button>
+    </div>
+  </div>
+
+  <!-- manage users  -->
+
+  <div class="card container px-5 mt-5">
+  <h3 class="text-center mt-4">Manage Users</h3>
+  <table class="table table-bordered mt-3">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Role</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="usersTableBody"></tbody>
+  </table>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="editUserForm">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit User</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="editUserId">
+          <div class="mb-3">
+            <label>Name:</label>
+            <input type="text" id="editName" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label>Email:</label>
+            <input type="email" id="editEmail" class="form-control" disabled>
+          </div>
+          <div class="mb-3">
+            <label>Phone:</label>
+            <input type="text" id="editPhone" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label>Address:</label>
+            <input type="text" id="editAddress" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label>Role:</label>
+            <select id="editRole" class="form-control" required>
+              <option value="user">User</option>
+              <option value="staff">Staff</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-success">Save Changes</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+  <div class="container mt-5">
+    <div class="row g-4">
+      <!-- Services column -->
+      <div class="col-lg-6">
+        <div class="card p-3">
+          <h4 class="mb-3">Create / Update Service</h4>
+
+          <form id="serviceForm">
+            <input type="hidden" id="serviceId" value="">
+            <div class="mb-2">
+              <label class="form-label">Title</label>
+              <input id="serviceTitle" class="form-control" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Description</label>
+              <textarea id="serviceDesc" class="form-control" rows="3" required></textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Eligibility</label>
+              <input id="serviceEligibility" class="form-control" placeholder="e.g., Resident of Gram Panchayat">
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Required Documents</label>
+              <input id="serviceDocs" class="form-control" placeholder="Comma separated">
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Fee (if any)</label>
+              <input id="serviceFee" type="number" min="0" class="form-control" placeholder="0">
+            </div>
+
+            <div class="d-flex gap-2">
+              <button id="serviceSubmitBtn" type="submit" class="btn btn-success">Create Service</button>
+              <button id="serviceCancelBtn" type="button" class="btn btn-secondary">Reset</button>
+            </div>
+          </form>
+
+          <p id="serviceMessage" class="mt-2 text-success"></p>
+        </div>
+
+        <!-- Services list -->
+        <div class="card p-3 mt-3 mb-3">
+          <h5>Services</h5>
+          <div class="table-responsive">
+            <table class="table table-sm" id="servicesTable">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Fee</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <p id="servicesEmpty" class="text-muted"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Applications & Logs column -->
+      <div class="col-lg-6">
+        <div class="card p-3 mb-3">
+          <h5>Applications</h5>
+          <div class="table-responsive" style="max-height:420px; overflow:auto;">
+            <table class="table table-sm" id="applicationsTable">
+              <thead>
+                <tr>
+                  <th>Applicant</th>
+                  <th>Service</th>
+                  <th>Status</th>
+                  <th>Applied</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <p id="appsEmpty" class="text-muted"></p>
+          </div>
+        </div>
+
+        <div class="card p-3">
+          <h5>Recent Admin Logs</h5>
+          <div id="logsList" style="max-height:220px; overflow:auto;"></div>
+          <button id="refreshLogs" class="btn  btn-sm btn-info mt-2 ">Refresh Logs</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Script -->
+  <script type="module">
+    import { auth, db } from "./js/firebase.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-auth.js";
+    import {
+      collection, addDoc, doc, getDoc, getDocs, onSnapshot,
+      updateDoc, deleteDoc, query, orderBy, serverTimestamp, limit
+    } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-firestore.js";
+    
+
+    // ======= role protection & welcome =======
+    const expectedRole = "admin";
+    const welcomeEl = document.getElementById("welcomeEl");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    let currentAdminUid = null;
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
+      currentAdminUid = user.uid;
+
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (!snap.exists()) {
+          await signOut(auth);
+          alert("Profile missing. Contact super-admin.");
+          window.location.href = "login.html";
+          return;
+        }
+        const role = snap.data().role || "user";
+        if (role !== expectedRole) {
+          await signOut(auth);
+          alert("Unauthorized. Redirecting to login.");
+          window.location.href = "login.html";
+          return;
+        }
+        welcomeEl.textContent = `Welcome, ${snap.data().name || user.email} (${role})`;
+
+        // start real-time listeners after auth/role OK
+        startServicesListener();
+        startApplicationsListener();
+        renderLogs(); // initial logs load
+      } catch (err) {
+        console.error(err);
+        await signOut(auth);
+        window.location.href = "login.html";
+      }
+    });
+
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async () => {
+        await signOut(auth);
+        window.location.href = "login.html";
+      });
+    }
+
+    
+    // ======= helpers: logging =======
+    async function createLog(adminUid, action, targetCollection, targetId, details = "") {
+      try {
+        await addDoc(collection(db, "logs"), {
+          adminUid,
+          action,
+          targetCollection,
+          targetId: targetId || null,
+          details,
+          timestamp: serverTimestamp()
+        });
+      } catch (err) {
+        console.error("Log error:", err);
+      }
+    }
+
+    // ======= SERVICES: create / update / list / delete =======
+    const serviceForm = document.getElementById("serviceForm");
+    const serviceIdInput = document.getElementById("serviceId");
+    const titleIn = document.getElementById("serviceTitle");
+    const descIn = document.getElementById("serviceDesc");
+    const eligIn = document.getElementById("serviceEligibility");
+    const docsIn = document.getElementById("serviceDocs");
+    const feeIn = document.getElementById("serviceFee");
+    const serviceMsg = document.getElementById("serviceMessage");
+    const serviceSubmitBtn = document.getElementById("serviceSubmitBtn");
+    const serviceCancelBtn = document.getElementById("serviceCancelBtn");
+
+    serviceForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      serviceMsg.textContent = "";
+      const title = titleIn.value.trim();
+      const description = descIn.value.trim();
+      const eligibility = eligIn.value.trim();
+      const requiredDocs = docsIn.value.trim();
+      const fee = Number(feeIn.value || 0);
+
+      const editingId = serviceIdInput.value || null;
+
+      try {
+        if (!title || !description) {
+          serviceMsg.textContent = "Title and description are required.";
+          serviceMsg.className = "text-danger";
+          return;
+        }
+
+        if (editingId) {
+          // update
+          await updateDoc(doc(db, "services", editingId), {
+            title, description, eligibility, requiredDocs, fee, updatedAt: serverTimestamp()
+          });
+          serviceMsg.textContent = "✅ Service updated.";
+          serviceMsg.className = "text-success";
+          await createLog(currentAdminUid, "Update Service", "services", editingId, title);
+        } else {
+          // create
+          const ref = await addDoc(collection(db, "services"), {
+            title, description, eligibility, requiredDocs, fee, createdAt: serverTimestamp()
+          });
+          serviceMsg.textContent = "✅ Service created.";
+          serviceMsg.className = "text-success";
+          await createLog(currentAdminUid, "Create Service", "services", ref.id, title);
+        }
+
+        // reset form
+        resetServiceForm();
+      } catch (err) {
+        console.error(err);
+        serviceMsg.textContent = "Error: " + err.message;
+        serviceMsg.className = "text-danger";
+      }
+    });
+
+    serviceCancelBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      resetServiceForm();
+    });
+
+    function resetServiceForm() {
+      serviceIdInput.value = "";
+      titleIn.value = "";
+      descIn.value = "";
+      eligIn.value = "";
+      docsIn.value = "";
+      feeIn.value = "";
+      serviceSubmitBtn.textContent = "Create Service";
+      serviceMsg.textContent = "";
+      serviceMsg.className = "mt-2 text-success";
+    }
+
+    // render services list (real-time)
+    const servicesTableBody = document.querySelector("#servicesTable tbody");
+    let servicesSnapshotUnsub = null;
+
+    function startServicesListener() {
+      if (servicesSnapshotUnsub) servicesSnapshotUnsub();
+
+      const q = query(collection(db, "services"), orderBy("createdAt", "desc"));
+      servicesSnapshotUnsub = onSnapshot(q, (snap) => {
+        servicesTableBody.innerHTML = "";
+        if (snap.empty) {
+          document.getElementById("servicesEmpty").textContent = "No services found.";
+          return;
+        } else {
+          document.getElementById("servicesEmpty").textContent = "";
+        }
+
+        snap.forEach(docSnap => {
+          const s = { id: docSnap.id, ...docSnap.data() };
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${escapeHtml(s.title)}</td>
+            <td>${s.fee == null ? "-" : s.fee}</td>
+            <td>
+              <button class="btn btn-sm btn-primary btn-edit" data-id="${s.id}">Edit</button>
+              <button class="btn btn-sm btn-danger btn-del" data-id="${s.id}">Delete</button>
+            </td>
+          `;
+          servicesTableBody.appendChild(tr);
+        });
+
+        // attach events
+        document.querySelectorAll(".btn-edit").forEach(btn => {
+          btn.onclick = async (ev) => {
+            const id = ev.currentTarget.dataset.id;
+            const docSnap = await getDoc(doc(db, "services", id));
+            if (!docSnap.exists()) return;
+            const data = docSnap.data();
+            serviceIdInput.value = id;
+            titleIn.value = data.title || "";
+            descIn.value = data.description || "";
+            eligIn.value = data.eligibility || "";
+            docsIn.value = data.requiredDocs || "";
+            feeIn.value = data.fee || 0;
+            serviceSubmitBtn.textContent = "Update Service";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          };
+        });
+
+        document.querySelectorAll(".btn-del").forEach(btn => {
+          btn.onclick = async (ev) => {
+            const id = ev.currentTarget.dataset.id;
+            if (!confirm("Delete this service?")) return;
+            try {
+              await deleteDoc(doc(db, "services", id));
+              await createLog(currentAdminUid, "Delete Service", "services", id, "Deleted service");
+            } catch (err) {
+              console.error(err);
+              alert("Delete failed: " + err.message);
+            }
+          };
+        });
+      }, (err) => console.error("Services listener error:", err));
+    }
+
+    // ======= Applications: list + update status =======
+    const applicationsTableBody = document.querySelector("#applicationsTable tbody");
+    let appsUnsub = null;
+
+    async function startApplicationsListener() {
+      if (appsUnsub) appsUnsub();
+
+      const q = query(collection(db, "applications"), orderBy("createdAt", "desc"));
+      appsUnsub = onSnapshot(q, async (snap) => {
+        applicationsTableBody.innerHTML = "";
+        if (snap.empty) {
+          document.getElementById("appsEmpty").textContent = "No applications yet.";
+          return;
+        } else {
+          document.getElementById("appsEmpty").textContent = "";
+        }
+
+        // get services map once for resolving names
+        const servicesMap = {};
+        const servicesSnap = await getDocs(collection(db, "services"));
+        servicesSnap.forEach(s => { servicesMap[s.id] = s.data().title; });
+
+        snap.forEach(appDoc => {
+          const app = { id: appDoc.id, ...appDoc.data() };
+          const tr = document.createElement("tr");
+          const appliedDate = app.createdAt ? new Date(app.createdAt.seconds * 1000).toLocaleString() : "-";
+          const serviceTitle = servicesMap[app.serviceId] || "—";
+
+          tr.innerHTML = `
+            <td>${escapeHtml(app.applicantName || app.userId || app.applicantEmail || "-")}</td>
+            <td>${escapeHtml(serviceTitle)}</td>
+            <td>
+              <select class="form-select form-select-sm status-select" data-id="${app.id}">
+                <option ${app.status === "Pending" ? "selected" : ""}>Pending</option>
+                <option ${app.status === "In Progress" ? "selected" : ""}>In Progress</option>
+                <option ${app.status === "Approved" ? "selected" : ""}>Approved</option>
+                <option ${app.status === "Rejected" ? "selected" : ""}>Rejected</option>
+              </select>
+            </td>
+            <td>${appliedDate}</td>
+            <td>
+              <button class="btn btn-sm btn-secondary btn-view" data-id="${app.id}">View</button>
+              <button class="btn btn-sm btn-primary btn-save" data-id="${app.id}">Save</button>
+            </td>
+          `;
+          applicationsTableBody.appendChild(tr);
+        });
+
+        // attach events
+        document.querySelectorAll(".btn-save").forEach(btn => {
+          btn.onclick = async (ev) => {
+            const id = ev.currentTarget.dataset.id;
+            const select = document.querySelector(`.status-select[data-id="${id}"]`);
+            const newStatus = select.value;
+            try {
+              await updateDoc(doc(db, "applications", id), { status: newStatus, updatedAt: serverTimestamp() });
+              await createLog(currentAdminUid, "Update Application Status", "applications", id, "Status -> " + newStatus);
+              alert("Status updated");
+            } catch (err) {
+              console.error(err);
+              alert("Update failed: " + err.message);
+            }
+          };
+        });
+
+        document.querySelectorAll(".btn-view").forEach(btn => {
+          btn.onclick = async (ev) => {
+            const id = ev.currentTarget.dataset.id;
+            const d = await getDoc(doc(db, "applications", id));
+            if (!d.exists()) return alert("Application not found");
+            const data = d.data();
+            // show a simple details dialog
+            alert("Application details:\\n\\n" + JSON.stringify(data, null, 2));
+          };
+        });
+
+      }, (err) => console.error("Applications listener error:", err));
+    }
+
+    //Manage Users===================
+
+    const usersTableBody = document.getElementById("usersTableBody");
+const editUserModal = new bootstrap.Modal(document.getElementById("editUserModal"));
+const editUserForm = document.getElementById("editUserForm");
+
+// Load all users
+async function loadUsers() {
+  usersTableBody.innerHTML = "";
+  const snap = await getDocs(collection(db, "users"));
+  snap.forEach(docSnap => {
+    const u = { id: docSnap.id, ...docSnap.data() };
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${u.name || "-"}</td>
+      <td>${u.email || "-"}</td>
+      <td>${u.phone || "-"}</td>
+      <td>${u.role || "user"}</td>
+      <td>
+        <button class="btn btn-sm btn-primary edit-btn" data-id="${u.id}">Edit</button>
+      </td>
+    `;
+    usersTableBody.appendChild(tr);
+  });
+
+  // Attach edit button handlers
+  document.querySelectorAll(".edit-btn").forEach(btn => {
+    btn.onclick = (e) => openEditModal(e.target.dataset.id);
+  });
+}
+
+// Open modal with pre-filled data
+async function openEditModal(uid) {
+  const snap = await getDocs(collection(db, "users"));
+  const userDoc = snap.docs.find(d => d.id === uid);
+  if (!userDoc) return alert("User not found");
+
+  const u = { id: userDoc.id, ...userDoc.data() };
+
+  document.getElementById("editUserId").value = u.id;
+  document.getElementById("editName").value = u.name || "";
+  document.getElementById("editEmail").value = u.email || "";
+  document.getElementById("editPhone").value = u.phone || "";
+  document.getElementById("editAddress").value = u.address || "";
+  document.getElementById("editRole").value = u.role || "user";
+
+  editUserModal.show();
+}
+
+// Save changes
+editUserForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const uid = document.getElementById("editUserId").value;
+
+  try {
+    await updateDoc(doc(db, "users", uid), {
+      name: document.getElementById("editName").value,
+      phone: document.getElementById("editPhone").value,
+      address: document.getElementById("editAddress").value,
+      role: document.getElementById("editRole").value
+    });
+    alert("✅ User updated successfully");
+    editUserModal.hide();
+    loadUsers(); // refresh table
+  } catch (err) {
+    console.error(err);
+    alert("❌ Error updating user: " + err.message);
+  }
+});
+
+// Load users on page load
+loadUsers();
+
+
+    // ======= Logs viewer (latest 20) =======
+    const logsListEl = document.getElementById("logsList");
+    const refreshLogsBtn = document.getElementById("refreshLogs");
+
+    async function renderLogs() {
+      logsListEl.innerHTML = "<small class='text-muted'>Loading logs...</small>";
+      try {
+        const q = query(collection(db, "logs"), orderBy("timestamp", "desc"), limit(20));
+        const snap = await getDocs(q);
+        logsListEl.innerHTML = "";
+        if (snap.empty) {
+          logsListEl.innerHTML = "<small class='text-muted'>No logs yet.</small>";
+          return;
+        }
+        snap.forEach(l => {
+          const li = document.createElement("div");
+          const data = l.data();
+          const ts = data.timestamp ? new Date(data.timestamp.seconds * 1000).toLocaleString() : "-";
+          li.innerHTML = `<div class="mb-2"><strong>${escapeHtml(data.action)}</strong> — ${escapeHtml(data.details || "")} <br/>
+                          <small class="text-muted">By: ${escapeHtml(data.adminUid || "")} | ${escapeHtml(data.targetCollection || "")}/${escapeHtml(data.targetId || "")} — ${ts}</small></div>`;
+          logsListEl.appendChild(li);
+        });
+      } catch (err) {
+        console.error(err);
+        logsListEl.innerHTML = "<small class='text-danger'>Unable to load logs</small>";
+      }
+    }
+    if (refreshLogsBtn) refreshLogsBtn.addEventListener("click", renderLogs);
+
+    // ======= utility =======
+    function escapeHtml(text) {
+      if (!text && text !== 0) return "";
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>

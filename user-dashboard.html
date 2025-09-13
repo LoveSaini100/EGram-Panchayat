@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>User Dashboard - Digital E-Gram Panchayat</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="container-fluid py-2 d-flex justify-content-between align-items-center fixed-top "
+       style="background: linear-gradient(135deg, #374A9E 0%, #764BA2 100%);">
+      <div>
+        <h4 class="text-white px-2 mb-0">👤 User Dashboard</h4>
+        <p id="welcomeEl" class="px-5 text-white"></p>
+      </div>
+    <div>                                     
+     <button id="logoutBtn" class="btn btn-danger px-4">Logout</button>
+    </div>
+  </div>
+
+  <div class="container my-4 mt-5">
+    <div class="row g-4">
+      <!-- Left: Services and Apply -->
+      <div class="col-lg-7">
+        <div class="card p-3 mb-3">
+          <h4>Available Services</h4>
+          <div class="table-responsive">
+            <table class="table table-sm" id="userServicesTable">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Fee</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <p id="servicesEmpty" class="text-muted"></p>
+          </div>
+        </div>
+
+        <div class="card p-3">
+          <h5>My Applications</h5>
+          <div class="table-responsive" style="max-height:360px; overflow:auto;">
+            <table class="table table-sm" id="myAppsTable">
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Status</th>
+                  <th>Applied</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <p id="myAppsEmpty" class="text-muted"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Profile -->
+      <div class="col-lg-5">
+        <div class="card p-3 mb-3">
+          <h5>My Profile</h5>
+          <form id="profileForm">
+            <div class="mb-2">
+              <label class="form-label">Full name</label>
+              <input id="profileName" class="form-control" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Email</label>
+              <input id="profileEmail" class="form-control" disabled />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Phone</label>
+              <input id="profilePhone" class="form-control" />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Address</label>
+              <textarea id="profileAddress" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="d-flex gap-2">
+              <button id="profileSaveBtn" class="btn btn-primary" type="submit">Save Profile</button>
+              <button id="profileRefreshBtn" type="button" class="btn btn-secondary">Refresh</button>
+            </div>
+          </form>
+          <p id="profileMsg" class="mt-2"></p>
+        </div>
+
+        <!-- <div class="card p-3">
+          <h6>Notes</h6>
+          <ul>
+            <li>Apply for a service using the <strong>Apply</strong> button.</li>
+            <li>Applications show here immediately. You can <strong>Withdraw</strong> a Pending application.</li>
+          </ul>
+        </div> -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Apply Modal -->
+  <div class="modal fade" id="applyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <form id="applyForm" class="p-0">
+          <div class="modal-header">
+            <h5 class="modal-title" id="applyModalTitle">Apply for Service</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="applyServiceId">
+            <div class="mb-2">
+              <label class="form-label">Service</label>
+              <input id="applyServiceTitle" class="form-control" disabled />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Your Name</label>
+              <input id="applyName" class="form-control" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Your Email</label>
+              <input id="applyEmail" class="form-control" required />
+            </div>
+            
+            <div class="mb-3">
+              <label class="form-label">Additional details (optional)</label>
+              <textarea id="applyDetails" class="form-control" rows="3"></textarea>
+            </div>
+            <div id="applyMsg" class="mt-2"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-success">Submit Application</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- // View apply details -->
+
+  <!-- Application Details Modal -->
+<div class="modal fade" id="applicationModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Application Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="applicationDetailsBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+  <!-- Scripts -->
+ <script type="module">
+  import { auth, db } from "./js/firebase.js";
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-auth.js";
+  import {
+    collection, addDoc, doc, getDoc, getDocs, onSnapshot,
+    query, where, orderBy, serverTimestamp, deleteDoc, updateDoc
+  } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-firestore.js";
+
+  // --- Role protection ---
+  const expectedRole = "user";
+  const welcomeEl = document.getElementById("welcomeEl");
+  const logoutBtn = document.getElementById("logoutBtn");
+
+  let currentUserUid = null;
+  let currentUserProfile = null; // user's Firestore doc data
+  let servicesMap = {}; // id -> title
+
+  // DOM refs
+  const servicesTbody = document.querySelector("#userServicesTable tbody");
+  const servicesEmpty = document.getElementById("servicesEmpty");
+  const myAppsTbody = document.querySelector("#myAppsTable tbody");
+  const myAppsEmpty = document.getElementById("myAppsEmpty");
+
+  // Profile
+  const profileForm = document.getElementById("profileForm");
+  const profileName = document.getElementById("profileName");
+  const profileEmail = document.getElementById("profileEmail");
+  const profilePhone = document.getElementById("profilePhone");
+  const profileAddress = document.getElementById("profileAddress");
+  const profileMsg = document.getElementById("profileMsg");
+  const profileRefreshBtn = document.getElementById("profileRefreshBtn");
+
+  // Apply modal elements
+  const applyModalEl = document.getElementById("applyModal");
+  const applyModal = new bootstrap.Modal(applyModalEl);
+  const applyForm = document.getElementById("applyForm");
+  const applyServiceId = document.getElementById("applyServiceId");
+  const applyServiceTitle = document.getElementById("applyServiceTitle");
+  const applyName = document.getElementById("applyName");
+  const applyEmail = document.getElementById("applyEmail");
+  const applyDetails = document.getElementById("applyDetails");
+  const applyMsg = document.getElementById("applyMsg");
+
+  // Auth state & role check
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      window.location.href = "login.html";
+      return;
+    }
+    currentUserUid = user.uid;
+
+    try {
+      const userSnap = await getDoc(doc(db, "users", user.uid));
+      if (!userSnap.exists()) {
+        await signOut(auth);
+        alert("Profile missing. Please register.");
+        window.location.href = "login.html";
+        return;
+      }
+      currentUserProfile = userSnap.data();
+      const role = currentUserProfile.role || "user";
+      if (role !== expectedRole) {
+        await signOut(auth);
+        alert("Unauthorized for user dashboard.");
+        window.location.href = "login.html";
+        return;
+      }
+
+      welcomeEl.textContent = `Welcome, ${currentUserProfile.name || user.email} (${role})`;
+      // populate profile UI
+      profileName.value = currentUserProfile.name || "";
+      profileEmail.value = currentUserProfile.email || user.email || "";
+      profilePhone.value = currentUserProfile.phone || "";
+      profileAddress.value = currentUserProfile.address || "";
+
+      // start listeners
+      startServicesListener();
+      startMyApplicationsListener();
+
+    } catch (err) {
+      console.error(err);
+      await signOut(auth);
+      window.location.href = "login.html";
+    }
+  });
+
+  // logout
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.href = "login.html";
+    });
+  }
+
+  // ======= helpers: logging (keeps working even if rules block logs) =======
+  async function createLog(uid, action, targetCollection, targetId, details = "") {
+    try {
+      await addDoc(collection(db, "logs"), {
+        uid,
+        action,
+        targetCollection,
+        targetId: targetId || null,
+        details: details || "",
+        timestamp: serverTimestamp()
+      });
+    } catch (err) {
+      console.warn("Could not write log (maybe rules):", err.message);
+    }
+  }
+
+  // ---------- SERVICES (list + apply) ----------
+  let servicesUnsub = null;
+  function startServicesListener() {
+    if (servicesUnsub) servicesUnsub();
+
+    const q = query(collection(db, "services"), orderBy("createdAt", "desc"));
+    servicesUnsub = onSnapshot(q, (snap) => {
+      servicesTbody.innerHTML = "";
+      servicesMap = {};
+      if (snap.empty) {
+        servicesEmpty.textContent = "No services available.";
+        return;
+      } else {
+        servicesEmpty.textContent = "";
+      }
+
+      snap.forEach(snapDoc => {
+        const s = { id: snapDoc.id, ...snapDoc.data() };
+        servicesMap[s.id] = s.title || "—";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${escapeHtml(s.title)}</td>
+          <td>${s.fee == null ? "Free" : escapeHtml(s.fee)}</td>
+          <td>
+            <button class="btn btn-sm btn-primary btn-apply" data-id="${s.id}">Apply</button>
+          </td>
+        `;
+        servicesTbody.appendChild(tr);
+      });
+
+      // attach apply handlers
+      document.querySelectorAll(".btn-apply").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const id = e.currentTarget.dataset.id;
+          openApplyModal(id);
+        });
+      });
+    }, (err) => {
+      console.error("Services listener error:", err);
+      servicesEmpty.textContent = "Unable to load services.";
+    });
+  }
+
+  function openApplyModal(serviceId) {
+    const title = servicesMap[serviceId] || "";
+    applyServiceId.value = serviceId;
+    applyServiceTitle.value = title;
+    applyName.value = currentUserProfile?.name || "";
+    applyEmail.value = currentUserProfile?.email || "";
+    applyDetails.value = "";
+    applyMsg.innerHTML = "";
+    applyModal.show();
+  }
+
+  // Apply form (NO STORAGE - Firestore only)
+  applyForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    applyMsg.textContent = "";
+    const sid = applyServiceId.value;
+    const name = applyName.value.trim();
+    const email = applyEmail.value.trim();
+    const details = applyDetails.value.trim();
+
+    if (!sid || !name || !email) {
+      applyMsg.innerHTML = '<span class="text-danger">Name, email and service are required.</span>';
+      return;
+    }
+
+    try {
+      await addDoc(collection(db, "applications"), {
+        userId: currentUserUid,
+        applicantName: name,
+        applicantEmail: email,
+        serviceId: sid,
+        // store details consistently inside "data.details"
+        data: { details: details || "" },
+        // keep backward-compatible top-level details too (optional)
+        details: details || "",
+        status: "Pending",
+        createdAt: serverTimestamp()
+      });
+
+      createLog(currentUserUid, "Apply Service", "applications", null, `Applied for ${sid}`);
+      applyMsg.innerHTML = '<span class="text-success">Application submitted successfully.</span>';
+
+      // close modal after short delay
+      setTimeout(() => {
+        applyModal.hide();
+      }, 800);
+
+    } catch (err) {
+      console.error(err);
+      applyMsg.innerHTML = `<span class="text-danger">Error: ${escapeHtml(err.message)}</span>`;
+    }
+  });
+
+  // ---------- My Applications (user-specific) ----------
+  let myAppsUnsub = null;
+
+  function startMyApplicationsListener() {
+    if (myAppsUnsub) myAppsUnsub();
+
+    // query without composite index requirement (where only)
+    const q = query(
+      collection(db, "applications"),
+      where("userId", "==", currentUserUid)
+    );
+
+    myAppsUnsub = onSnapshot(
+      q,
+      async (snap) => {
+        myAppsTbody.innerHTML = "";
+        if (snap.empty) {
+          myAppsEmpty.textContent = "You have not applied for any service yet.";
+          return;
+        } else {
+          myAppsEmpty.textContent = "";
+        }
+
+        // get services map
+        const servicesSnap = await getDocs(collection(db, "services"));
+        const sMap = {};
+        servicesSnap.forEach((s) => (sMap[s.id] = s.data().title));
+
+        // normalize to array so we can sort by createdAt in JS
+        const applications = [];
+        snap.forEach((docSnap) => {
+          const raw = docSnap.data();
+          const app = {
+            id: docSnap.id,
+            ...raw,
+            details: raw.data?.details || raw.details || ""
+          };
+          applications.push(app);
+        });
+
+        // sort newest first (safely handle missing timestamps)
+        applications.sort((a, b) => {
+          const getMillis = (x) => {
+            if (!x) return 0;
+            if (typeof x.toMillis === "function") return x.toMillis();
+            if (x.seconds) return x.seconds * 1000 + (x.nanoseconds || 0) / 1e6;
+            return new Date(x).getTime() || 0;
+          };
+          return getMillis(b.createdAt) - getMillis(a.createdAt);
+        });
+
+        // render
+        applications.forEach((app) => {
+          const appliedDate = app.createdAt ? formatTimestamp(app.createdAt) : "—";
+          const serviceTitle = sMap[app.serviceId] || "—";
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${escapeHtml(serviceTitle)}</td>
+            <td>${escapeHtml(app.status || "-")}</td>
+            <td>${appliedDate}</td>
+            <td>
+              <button class="btn btn-sm btn-outline-secondary btn-view-app" data-id="${app.id}">View</button>
+              ${app.status === "Pending" ? `<button class="btn btn-sm btn-danger btn-withdraw" data-id="${app.id}">Withdraw</button>` : ""}
+            </td>
+          `;
+          myAppsTbody.appendChild(tr);
+        });
+
+        // attach view handlers
+        document.querySelectorAll(".btn-view-app").forEach(btn => {
+          btn.onclick = async (ev) => {
+            const id = ev.currentTarget.dataset.id;
+            const snap = await getDoc(doc(db, "applications", id));
+            if (!snap.exists()) return alert("Application not found.");
+            const d = snap.data();
+
+            // Build nice modal content (make sure modal exists in your HTML)
+            let docsHtml = "No documents uploaded";
+            if (d.documents && d.documents.length > 0) {
+              docsHtml = d.documents.map(url => `<a href="${url}" target="_blank">View Document</a>`).join("<br>");
+            }
+
+            const modalBody = document.getElementById("applicationDetailsBody");
+            if (modalBody) {
+              modalBody.innerHTML = `
+                <p><b>Service:</b> ${escapeHtml(sMap[d.serviceId] || d.serviceId)}</p>
+                <p><b>Status:</b> ${escapeHtml(d.status)}</p>
+                <p><b>Details:</b> ${escapeHtml(d.data?.details || d.details || "-")}</p>
+                <p><b>Documents:</b><br>${docsHtml}</p>
+                <p><b>Applied At:</b> ${d.createdAt ? formatTimestamp(d.createdAt) : "—"}</p>
+              `;
+              new bootstrap.Modal(document.getElementById("applicationModal")).show();
+            } else {
+              // fallback alert
+              alert("Application details:\n\n" + JSON.stringify(d, null, 2));
+            }
+          };
+        });
+
+        // attach withdraw handlers
+        document.querySelectorAll(".btn-withdraw").forEach((btn) => {
+          btn.onclick = async (ev) => {
+            const id = ev.currentTarget.dataset.id;
+            if (!confirm("Withdraw this application? This will permanently delete it.")) return;
+            try {
+              await deleteDoc(doc(db, "applications", id));
+              createLog(currentUserUid, "Withdraw Application", "applications", id, "User withdrew application");
+              alert("Application withdrawn.");
+            } catch (err) {
+              console.error(err);
+              alert("Withdraw failed: " + err.message);
+            }
+          };
+        });
+      },
+      (err) => {
+        console.error("My applications listener error:", err);
+        myAppsEmpty.textContent = "Unable to load your applications.";
+      }
+    );
+  }
+
+  // ---------- Profile update ----------
+  profileForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    profileMsg.textContent = "";
+    const name = profileName.value.trim();
+    const phone = profilePhone.value.trim();
+    const address = profileAddress.value.trim();
+
+    try {
+      // update Firestore user doc
+      const userRef = doc(db, "users", currentUserUid);
+      await updateDoc(userRef, {
+        name, phone, address, updatedAt: serverTimestamp()
+      });
+      profileMsg.innerHTML = '<span class="text-success">Profile updated.</span>';
+      createLog(currentUserUid, "Update Profile", "users", currentUserUid, "User updated profile");
+    } catch (err) {
+      console.error(err);
+      profileMsg.innerHTML = `<span class="text-danger">Error: ${escapeHtml(err.message)}</span>`;
+    }
+  });
+
+  profileRefreshBtn.addEventListener("click", async () => {
+    try {
+      const snap = await getDoc(doc(db, "users", currentUserUid));
+      if (!snap.exists()) return alert("Profile missing.");
+      currentUserProfile = snap.data();
+      profileName.value = currentUserProfile.name || "";
+      profilePhone.value = currentUserProfile.phone || "";
+      profileAddress.value = currentUserProfile.address || "";
+      profileMsg.textContent = "Refreshed.";
+    } catch (err) {
+      console.error(err);
+    }
+  });
+
+  // ---------- Utilities ----------
+  function escapeHtml(text) {
+    if (text === undefined || text === null) return "";
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+  function formatTimestamp(ts) {
+    try {
+      if (!ts) return "—";
+      // Firestore Timestamp
+      if (typeof ts.toDate === "function") return ts.toDate().toLocaleString();
+      // older format with seconds/nanoseconds
+      if (ts.seconds) return new Date(ts.seconds * 1000).toLocaleString();
+      // fallback
+      return new Date(ts).toLocaleString();
+    } catch (e) {
+      return "Invalid Date";
+    }
+  }
+</script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
